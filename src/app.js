@@ -149,6 +149,7 @@ function setBase(img) {
     state.baseW = img ? img.naturalWidth : 800;
     state.baseH = img ? img.naturalHeight : 600;
   });
+  syncPasteUI();
   requestRender();
 }
 
@@ -566,7 +567,12 @@ function loadImage(src) {
   });
 }
 
-const pasteTarget = () => $('input[name="paste-target"]:checked').value;
+// With no base image yet, anything pasted or dropped becomes the base.
+const pasteTarget = () => (state.base ? $('input[name="paste-target"]:checked').value : 'base');
+
+function syncPasteUI() {
+  $('#paste-target').hidden = !state.base;
+}
 
 async function useImageFile(file, target) {
   try {
@@ -603,6 +609,12 @@ async function loadTemplates() {
   } catch {
     /* opened without the build step or from file://; fall back to a blank canvas */
   }
+  const blank = el('button', { type: 'button', className: 'template', title: 'Blank canvas' },
+    el('span', { className: 'blank-thumb' }),
+    el('span', { textContent: 'Blank' }));
+  blank.addEventListener('click', () => { setBase(null); markTemplate(blank); });
+  templatesEl.append(blank);
+
   for (const t of list) {
     const b = el('button', { type: 'button', className: 'template', title: t.name },
       el('img', { src: `images/${encodeURIComponent(t.file)}`, alt: '', loading: 'lazy' }),
@@ -771,7 +783,8 @@ $('#theme-btn').addEventListener('click', () => {
 
 (async function init() {
   syncPresetUI();
-  const list = await loadTemplates();
-  if (list.length) await useTemplate(list[0], templatesEl.firstElementChild);
+  syncPasteUI();
+  await loadTemplates();
+  markTemplate(templatesEl.firstElementChild); // start on the blank canvas
   applyPreset('topbottom');
 })();
