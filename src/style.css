@@ -156,6 +156,10 @@ kbd {
 .box .h.se { right: -7px; bottom: -7px; cursor: nwse-resize; }
 .box .h.ne { right: -7px; top: -7px; cursor: nesw-resize; }
 .box .h.sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
+/* snap guides */
+.guide { position: absolute; z-index: 10000; pointer-events: none; background: #ff2bd6; }
+.guide.v { top: 0; bottom: 0; width: 1px; margin-left: -0.5px; }
+.guide.h { left: 0; right: 0; height: 1px; margin-top: -0.5px; }
 /* bigger invisible hit area for the handles */
 .box .h::after { content: ""; position: absolute; inset: -6px; }
 @media (pointer: coarse) {

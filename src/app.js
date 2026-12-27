@@ -369,6 +369,53 @@ overlay.addEventListener('dblclick', (e) => {
   if (ed) selectAllIn(ed);
 });
 
+/* ---- Snapping and keeping boxes on the picture ---- */
+
+const SNAP_PX = 8;      // snap distance, in screen pixels
+const KEEP_ON = 0.25;   // share of a box's width/height that must stay on the canvas
+
+const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), Math.max(lo, hi));
+
+/** Lines boxes snap to: the canvas edges and centres, plus the photo area in "text above". */
+function snapLines() {
+  const W = docW(), H = docH(), pad = padTop();
+  const xs = [0, W / 2, W];
+  const ys = [0, H / 2, H];
+  if (pad > 0) ys.push(pad / 2, pad, pad + state.baseH / 2);
+  return { xs, ys };
+}
+
+/** The closest line to any of `values` within `tol`, as { offset, line }, or null. */
+function nearestSnap(values, lines, tol) {
+  let best = null;
+  for (const v of values) {
+    for (const line of lines) {
+      const offset = line - v;
+      if (Math.abs(offset) <= tol && (!best || Math.abs(offset) < Math.abs(best.offset))) best = { offset, line };
+    }
+  }
+  return best;
+}
+
+/** Let a box hang off the edge, but never leave the canvas entirely. */
+function keepOnCanvas(l) {
+  const keepX = Math.max(Math.min(l.w, 20), l.w * KEEP_ON);
+  const keepY = Math.max(Math.min(l.h, 20), l.h * KEEP_ON);
+  l.x = clamp(l.x, keepX - l.w, docW() - keepX);
+  l.y = clamp(l.y, keepY - l.h, docH() - keepY);
+}
+
+const guideX = el('div', { className: 'guide v', hidden: true });
+const guideY = el('div', { className: 'guide h', hidden: true });
+overlay.append(guideX, guideY);
+
+function showGuides(gx, gy) {
+  guideX.hidden = gx == null;
+  guideY.hidden = gy == null;
+  if (gx != null) guideX.style.left = `${(gx / docW()) * 100}%`;
+  if (gy != null) guideY.style.top = `${(gy / docH()) * 100}%`;
+}
+
 window.addEventListener('pointermove', (e) => {
   if (!drag) return;
   const { l, corner, start: s, scale } = drag;
@@ -378,9 +425,25 @@ window.addEventListener('pointermove', (e) => {
   if (!drag.moved && Math.hypot(e.clientX - drag.startX, e.clientY - drag.startY) < 5) return;
   drag.moved = true;
 
+  const snapping = !e.altKey; // hold Alt to place freely
+  const tol = SNAP_PX * scale;
+  const { xs, ys } = snapLines();
+  let gx = null, gy = null;
+
   if (!corner) {
-    l.x = s.x + dx;
-    l.y = s.y + dy;
+    let x = s.x + dx, y = s.y + dy;
+    if (snapping) {
+      // Left edge, centre or right edge to a line; same vertically.
+      const sx = nearestSnap([x, x + l.w / 2, x + l.w], xs, tol);
+      const sy = nearestSnap([y, y + l.h / 2, y + l.h], ys, tol);
+      if (sx) { x += sx.offset; gx = sx.line; }
+      if (sy) { y += sy.offset; gy = sy.line; }
+    }
+    l.x = x;
+    l.y = y;
+    keepOnCanvas(l);
+    if (l.x !== x) gx = null;
+    if (l.y !== y) gy = null;
   } else {
     const west = corner.includes('w'), north = corner.includes('n');
     // The opposite corner stays put.
@@ -389,17 +452,37 @@ window.addEventListener('pointermove', (e) => {
     let w = Math.max(MIN_SIZE, west ? s.w - dx : s.w + dx);
     let h = Math.max(MIN_SIZE, north ? s.h - dy : s.h + dy);
     const keepAspect = (l.type === 'image') !== e.shiftKey;
+    const aspect = s.w / s.h;
     if (keepAspect) {
-      const aspect = s.w / s.h;
       if (w / s.w > h / s.h) h = w / aspect; else w = h * aspect;
       if (w < MIN_SIZE) { w = MIN_SIZE; h = w / aspect; }
       if (h < MIN_SIZE) { h = MIN_SIZE; w = h * aspect; }
+    }
+    if (snapping) {
+      // Snap the dragged corner to the lines.
+      const sx = nearestSnap([west ? fixedX - w : fixedX + w], xs, tol);
+      const sy = nearestSnap([north ? fixedY - h : fixedY + h], ys, tol);
+      const widthTo = (line) => (west ? fixedX - line : line - fixedX);
+      const heightTo = (line) => (north ? fixedY - line : line - fixedY);
+      if (keepAspect) {
+        // Only one axis can snap; the other follows the aspect ratio.
+        if (sx && (!sy || Math.abs(sx.offset) <= Math.abs(sy.offset)) && widthTo(sx.line) >= MIN_SIZE) {
+          w = widthTo(sx.line); h = w / aspect; gx = sx.line;
+        } else if (sy && heightTo(sy.line) >= MIN_SIZE) {
+          h = heightTo(sy.line); w = h * aspect; gy = sy.line;
+        }
+      } else {
+        if (sx && widthTo(sx.line) >= MIN_SIZE) { w = widthTo(sx.line); gx = sx.line; }
+        if (sy && heightTo(sy.line) >= MIN_SIZE) { h = heightTo(sy.line); gy = sy.line; }
+      }
     }
     l.w = w;
     l.h = h;
     l.x = west ? fixedX - w : fixedX;
     l.y = north ? fixedY - h : fixedY;
+    keepOnCanvas(l);
   }
+  showGuides(gx, gy);
   requestRender();
 });
 
@@ -410,8 +493,9 @@ window.addEventListener('pointerup', () => {
     if (ed) caretAtEnd(ed);
   }
   drag = null;
+  showGuides(null, null);
 });
-window.addEventListener('pointercancel', () => { drag = null; });
+window.addEventListener('pointercancel', () => { drag = null; showGuides(null, null); });
 
 /* ------------------------------------------------------------------ */
 /* Layer list                                                          */
@@ -748,8 +832,7 @@ function addTextAt(cx, cy) {
   cx ??= W / 2;
   cy ??= pad + H / 2;
   const style = state.mode === 'above' && cy < pad ? 'caption' : 'classic';
-  const clamp = (v, max) => Math.min(Math.max(v, 0), Math.max(0, max));
-  const x = clamp(cx - w / 2, W - w), y = clamp(cy - h / 2, docH() - h);
+  const x = clamp(cx - w / 2, 0, W - w), y = clamp(cy - h / 2, 0, docH() - h);
   addLayer(makeText({ x, y, w, h }, style, 'New text'));
   const ed = layerList.querySelector('.layer.selected .text-edit');
   if (ed) selectAllIn(ed);
@@ -775,6 +858,7 @@ document.addEventListener('keydown', (e) => {
   if (moves[e.key]) {
     l.x += moves[e.key][0];
     l.y += moves[e.key][1];
+    keepOnCanvas(l);
     requestRender();
     e.preventDefault();
   } else if (e.key === 'Delete' || e.key === 'Backspace') {
