@@ -195,6 +195,7 @@ kbd {
 .templates:empty { display: none; }
 .template {
   flex-direction: column;
+  white-space: normal;
   padding: 0.3rem;
   font-size: 0.75rem;
   text-align: center;
@@ -268,18 +269,23 @@ kbd {
 .layer .actions { display: flex; flex-direction: column; }
 .layer .actions .del:last-child:hover { color: var(--accent); }
 .props select { background: var(--control); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
-.layer textarea {
+.layer .text-edit {
   width: 100%;
-  font: inherit;
   font-size: 0.9rem;
-  resize: vertical;
+  line-height: 1.4;
   min-height: 2.2rem;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  cursor: text;
+  outline: none;
   padding: 0.3rem 0.4rem;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--control);
   color: var(--text);
 }
+.layer .text-edit:focus { border-color: var(--accent); }
+.layer .text-edit.empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
 .layer .img-head { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .layer .img-head img {
   width: 40px;
