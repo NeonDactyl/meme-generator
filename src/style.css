@@ -287,6 +287,7 @@ kbd {
 .props select, .props input[type="range"] { width: 100%; font: inherit; }
 .props input[type="color"] { width: 2.5rem; height: 1.6rem; padding: 0; border: 1px solid var(--border); border-radius: 4px; }
 .props .checks { display: flex; gap: 0.75rem; }
+.props :disabled { opacity: 0.4; cursor: not-allowed; }
 .props .checks label { color: var(--text); display: inline-flex; gap: 0.25rem; align-items: center; }
 
 /* ---------- toast ---------- */

@@ -32,9 +32,9 @@ const FONTS = {
 
 const TEXT_STYLES = {
   // Classic: uppercase white Impact with a black outline.
-  classic: { font: 'impact', color: '#ffffff', stroke: '#000000', strokeWidth: 12, upper: true, bold: false, align: 'center', valign: 'middle' },
+  classic: { font: 'impact', color: '#ffffff', outline: true, stroke: '#000000', strokeWidth: 12, upper: true, bold: false, align: 'center', valign: 'middle' },
   // Caption for "text above": plain black sans-serif.
-  caption: { font: 'sans', color: '#000000', stroke: '#ffffff', strokeWidth: 0, upper: false, bold: false, align: 'left', valign: 'middle' },
+  caption: { font: 'sans', color: '#000000', outline: false, stroke: '#ffffff', strokeWidth: 12, upper: false, bold: false, align: 'left', valign: 'middle' },
 };
 
 const state = {
@@ -191,6 +191,9 @@ function drawImageLayer(c, l) {
   c.restore();
 }
 
+/** Outline width as % of font size; 0 when the outline is switched off. */
+const outlineWidth = (l) => (l.outline ? l.strokeWidth : 0);
+
 const fontString = (l, size) => `${l.bold ? 'bold ' : ''}${size}px ${FONTS[l.font].css}`;
 
 /**
@@ -233,7 +236,7 @@ function wrap(c, text, maxW, breakWords) {
 /** Find the largest font size whose wrapped text fits inside the layer's box. */
 function fitText(c, l, text) {
   const lh = FONTS[l.font].lineHeight;
-  const sw = l.strokeWidth / 100;
+  const sw = outlineWidth(l) / 100;
   const tryFit = (size, breakWords) => {
     c.font = fontString(l, size);
     const inset = (size * sw) / 2;
@@ -281,8 +284,8 @@ function drawText(c, l) {
 
   lines.forEach((line, i) => {
     const y = top + (i + 0.5) * lineH;
-    if (l.strokeWidth > 0) {
-      c.lineWidth = (size * l.strokeWidth) / 100;
+    if (outlineWidth(l) > 0) {
+      c.lineWidth = (size * outlineWidth(l)) / 100;
       c.strokeStyle = l.stroke;
       c.strokeText(line, x, y);
     }
@@ -446,7 +449,11 @@ function textProps(l) {
   const fontSel = selectInput(l, 'font', Object.entries(FONTS).map(([k, f]) => [k, f.label]));
   const color = bindInput(el('input', { type: 'color', value: l.color }), l, 'color');
   const stroke = bindInput(el('input', { type: 'color', value: l.stroke }), l, 'stroke');
-  const strokeW = bindInput(el('input', { type: 'range', min: 0, max: 30, value: l.strokeWidth }), l, 'strokeWidth', Number);
+  const strokeW = bindInput(el('input', { type: 'range', min: 1, max: 30, value: l.strokeWidth }), l, 'strokeWidth', Number);
+  const outline = bindInput(el('input', { type: 'checkbox', checked: l.outline }), l, 'outline', Boolean, 'change');
+  const syncOutline = () => { stroke.disabled = strokeW.disabled = !l.outline; };
+  outline.addEventListener('change', syncOutline);
+  syncOutline();
   const align = selectInput(l, 'align', [['left', 'Left'], ['center', 'Center'], ['right', 'Right']]);
   const valign = selectInput(l, 'valign', [['top', 'Top'], ['middle', 'Middle'], ['bottom', 'Bottom']]);
   const upper = bindInput(el('input', { type: 'checkbox', checked: l.upper }), l, 'upper', Boolean, 'change');
@@ -454,7 +461,9 @@ function textProps(l) {
 
   return el('div', { className: 'props' },
     el('label', { textContent: 'Font' }), fontSel,
-    el('label', { textContent: 'Fill / outline' }), el('div', { className: 'checks' }, color, stroke),
+    el('label', { textContent: 'Fill' }), color,
+    el('label', { textContent: 'Outline' }), el('div', { className: 'checks' },
+      el('label', {}, outline, 'On'), stroke),
     el('label', { textContent: 'Outline width' }), strokeW,
     el('label', { textContent: 'Align' }), align,
     el('label', { textContent: 'Vertical' }), valign,
