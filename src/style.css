@@ -64,6 +64,7 @@ button, .btn {
   display: inline-flex;
   align-items: center;
   gap: 0.25rem;
+  white-space: nowrap;
 }
 button:hover, .btn:hover { border-color: var(--accent); }
 button.primary {
@@ -161,6 +162,14 @@ kbd {
 .box .h.sw { left: -7px; bottom: -7px; cursor: nesw-resize; }
 /* bigger invisible hit area for the handles */
 .box .h::after { content: ""; position: absolute; inset: -6px; }
+@media (pointer: coarse) {
+  .box .h { width: 18px; height: 18px; }
+  .box .h.nw { left: -10px; top: -10px; }
+  .box .h.se { right: -10px; bottom: -10px; }
+  .box .h.ne { right: -10px; top: -10px; }
+  .box .h.sw { left: -10px; bottom: -10px; }
+  .box .h::after { inset: -10px; }
+}
 
 /* ---------- sidebar ---------- */
 .sidebar { display: flex; flex-direction: column; gap: 1rem; }

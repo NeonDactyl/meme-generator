@@ -29,7 +29,7 @@
         Drag a box to move it. Drag a corner to resize it (images keep their aspect ratio; hold <kbd>Shift</kbd> to switch this).
         Use the arrow keys to nudge and <kbd>Delete</kbd> to remove the selected layer.
         Double-click an empty spot to add text.
-        Paste (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>) or drop an image anywhere.
+        Paste (<kbd>Ctrl</kbd>/<kbd>⌘</kbd>+<kbd>V</kbd>, or the Paste image button) or drop an image anywhere.
       </p>
     </section>
 
@@ -42,6 +42,7 @@
             Open image…
             <input id="base-file" type="file" accept="image/*" hidden>
           </label>
+          <button id="paste-btn" type="button">Paste image</button>
           <div id="paste-target" class="paste-target" role="radiogroup" aria-label="Pasted or dropped images become">
             <span>Paste/drop as:</span>
             <label><input type="radio" name="paste-target" value="overlay" checked> layer</label>

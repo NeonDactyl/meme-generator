@@ -640,12 +640,30 @@ document.addEventListener('paste', (e) => {
   const data = e.clipboardData;
   if (!data) return;
   const files = [...data.items].filter((i) => i.kind === 'file' && i.type.startsWith('image/')).map((i) => i.getAsFile()).filter(Boolean);
-  if (!files.length) return;
-  // Pasting into a text field with text on the clipboard: let the text through.
-  const typing = e.target.closest?.('textarea, input');
-  if (typing && data.types.includes('text/plain')) return;
+  if (!files.length) return; // plain text: paste it as usual
+  // Image data wins, even inside a text field (e.g. Gboard's clipboard image chip on Android).
   e.preventDefault();
   for (const f of files) useImageFile(f, pasteTarget());
+});
+
+// Phones have no Ctrl+V outside a text field, so offer a button that reads the clipboard.
+$('#paste-btn').addEventListener('click', async () => {
+  if (!navigator.clipboard?.read) {
+    toast('This browser can’t read images from the clipboard. Use Open image… instead.');
+    return;
+  }
+  try {
+    for (const item of await navigator.clipboard.read()) {
+      const type = item.types.find((t) => t.startsWith('image/'));
+      if (!type) continue;
+      const blob = await item.getType(type);
+      useImageFile(new File([blob], 'Pasted image', { type }), pasteTarget());
+      return;
+    }
+    toast('No image on the clipboard.');
+  } catch (err) {
+    toast(err.name === 'NotAllowedError' ? 'Clipboard access was blocked.' : `Paste failed: ${err.message}`);
+  }
 });
 
 const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
