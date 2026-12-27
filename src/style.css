@@ -108,10 +108,6 @@ kbd {
   padding: 1.25rem;
   align-items: start;
 }
-@media (max-width: 900px) {
-  .layout { grid-template-columns: 1fr; }
-  .privacy { display: none; }
-}
 
 /* ---------- stage ---------- */
 .stage-area { display: flex; flex-direction: column; align-items: center; }
@@ -271,21 +267,16 @@ kbd {
 .props select { background: var(--control); color: var(--text); border: 1px solid var(--border); border-radius: 4px; }
 .layer .text-edit {
   width: 100%;
+  font: inherit;
   font-size: 0.9rem;
-  line-height: 1.4;
+  resize: vertical;
   min-height: 2.2rem;
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  cursor: text;
-  outline: none;
   padding: 0.3rem 0.4rem;
   border: 1px solid var(--border);
   border-radius: 4px;
   background: var(--control);
   color: var(--text);
 }
-.layer .text-edit:focus { border-color: var(--accent); }
-.layer .text-edit.empty::before { content: attr(data-placeholder); color: var(--muted); pointer-events: none; }
 .layer .img-head { display: flex; align-items: center; gap: 0.5rem; min-width: 0; }
 .layer .img-head img {
   width: 40px;
@@ -329,3 +320,29 @@ kbd {
   transition: opacity 0.2s, transform 0.2s;
 }
 .toast.show { opacity: 1; transform: translate(-50%, 0); }
+
+/* Base image panel: always open on desktop; on phones it sits above the
+   picture as a collapsible bar. */
+.panel-head { display: flex; align-items: center; gap: 0.5rem; }
+.panel-head h2 { margin: 0 auto 0 0; }
+.base-panel .panel-head { margin-bottom: 0.6rem; }
+.head-actions { display: none; gap: 0.4rem; }
+.icon-btn {
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  justify-content: center;
+  font-size: 1.35rem;
+  line-height: 1;
+}
+
+@media (max-width: 900px) {
+  .layout { grid-template-columns: 1fr; }
+  .privacy { display: none; }
+  /* Let the sidebar's panels join the main grid so the base panel can go first. */
+  .sidebar { display: contents; }
+  .base-panel { order: -1; padding: 0.6rem 0.75rem; }
+  .head-actions { display: flex; }
+  .base-panel.collapsed .panel-head { margin-bottom: 0; }
+  .base-panel.collapsed .base-body { display: none; }
+}

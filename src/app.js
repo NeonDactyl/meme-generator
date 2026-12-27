@@ -150,6 +150,7 @@ function setBase(img) {
     state.baseH = img ? img.naturalHeight : 600;
   });
   syncPasteUI();
+  collapseBasePanel();
   requestRender();
 }
 
@@ -488,80 +489,21 @@ function imageProps(l) {
   return el('div', { className: 'props' }, el('label', { textContent: 'Opacity' }), opacity);
 }
 
-/*
- * Text layers are edited in a contenteditable element rather than a <textarea>:
- * Chrome on Android only lets keyboards such as Gboard insert images into rich
- * editable fields ("Chrome does not support image pasting here" otherwise).
- * It is kept plain text: formatting is blocked and inserted images are pulled
- * out and sent to the paste target instead.
- */
 function textEditor(l) {
-  const ed = el('div', { className: 'text-edit', contentEditable: 'true', spellcheck: true });
-  ed.setAttribute('role', 'textbox');
-  ed.setAttribute('aria-multiline', 'true');
-  ed.dataset.placeholder = 'Type text…';
-  ed.textContent = l.text;
-  ed.classList.toggle('empty', !l.text);
-
-  ed.addEventListener('beforeinput', (e) => {
-    if (e.inputType.startsWith('format')) {
-      e.preventDefault();
-    } else if ((e.inputType === 'insertFromPaste' || e.inputType === 'insertFromDrop') && e.dataTransfer) {
-      // Reached only when the paste/drop handlers didn't take it (e.g. a keyboard inserting content).
-      e.preventDefault();
-      const files = [...e.dataTransfer.files].filter((f) => f.type.startsWith('image/'));
-      if (files.length) for (const f of files) useImageFile(f, pasteTarget());
-      else insertPlainText(e.dataTransfer.getData('text/plain'));
-    }
-  });
-
-  ed.addEventListener('input', () => {
-    for (const img of ed.querySelectorAll('img')) {
-      adoptInsertedImage(img.src);
-      img.remove();
-    }
-    // Drop any other markup that slipped in, keeping only the text.
-    if (ed.querySelector(':not(div, br, p, span)')) ed.textContent = ed.innerText;
-    l.text = ed.innerText.replace(/\u00a0/g, ' ').replace(/\n$/, '');
-    ed.classList.toggle('empty', !l.text);
-    requestRender();
-  });
-  return ed;
-}
-
-function insertPlainText(text) {
-  if (text) document.execCommand('insertText', false, text);
+  const ta = el('textarea', { className: 'text-edit', value: l.text, rows: 2, placeholder: 'Type text…' });
+  ta.addEventListener('input', () => { l.text = ta.value; requestRender(); });
+  return ta;
 }
 
 /** Focus an editor with the caret after its text, keeping the canvas in view. */
-function caretAtEnd(ed) {
-  ed.focus({ preventScroll: true });
-  const range = document.createRange();
-  range.selectNodeContents(ed);
-  range.collapse(false);
-  const sel = getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
+function caretAtEnd(ta) {
+  ta.focus({ preventScroll: true });
+  ta.setSelectionRange(ta.value.length, ta.value.length);
 }
 
-function selectAllIn(ed) {
-  ed.focus();
-  const range = document.createRange();
-  range.selectNodeContents(ed);
-  const sel = getSelection();
-  sel.removeAllRanges();
-  sel.addRange(range);
-}
-
-/** An <img> the browser put straight into an editor: use it if it's local data. */
-async function adoptInsertedImage(src) {
-  if (!/^(blob|data):/.test(src)) return; // remote URLs would taint the canvas
-  try {
-    const blob = await (await fetch(src)).blob();
-    useImageFile(new File([blob], 'Pasted image', { type: blob.type }), pasteTarget());
-  } catch {
-    toast('Could not read the inserted image.');
-  }
+function selectAllIn(ta) {
+  ta.focus();
+  ta.select();
 }
 
 function layerItem(l) {
@@ -723,21 +665,14 @@ document.addEventListener('paste', (e) => {
   const data = e.clipboardData;
   if (!data) return;
   const files = [...data.items].filter((i) => i.kind === 'file' && i.type.startsWith('image/')).map((i) => i.getAsFile()).filter(Boolean);
-  if (!files.length) {
-    // Text into a layer's editor: insert it as plain text, never formatted HTML.
-    if (e.target.closest?.('.text-edit')) {
-      e.preventDefault();
-      insertPlainText(data.getData('text/plain'));
-    }
-    return;
-  }
-  // Image data wins, even inside a text field (e.g. Gboard's clipboard image chip on Android).
+  if (!files.length) return; // plain text: paste it as usual
+  // Image data wins, even inside a text field.
   e.preventDefault();
   for (const f of files) useImageFile(f, pasteTarget());
 });
 
 // Phones have no Ctrl+V outside a text field, so offer a button that reads the clipboard.
-$('#paste-btn').addEventListener('click', async () => {
+async function pasteFromClipboard(target) {
   if (!navigator.clipboard?.read) {
     toast('This browser can’t read images from the clipboard. Use Open image… instead.');
     return;
@@ -747,14 +682,31 @@ $('#paste-btn').addEventListener('click', async () => {
       const type = item.types.find((t) => t.startsWith('image/'));
       if (!type) continue;
       const blob = await item.getType(type);
-      useImageFile(new File([blob], 'Pasted image', { type }), pasteTarget());
+      collapseBasePanel();
+      useImageFile(new File([blob], 'Pasted image', { type }), target);
       return;
     }
     toast('No image on the clipboard.');
   } catch (err) {
     toast(err.name === 'NotAllowedError' ? 'Clipboard access was blocked.' : `Paste failed: ${err.message}`);
   }
-});
+}
+
+$('#paste-btn').addEventListener('click', () => pasteFromClipboard(pasteTarget()));
+$('#base-paste').addEventListener('click', () => pasteFromClipboard('base'));
+
+/* On phones the base panel is a collapsible bar above the picture. */
+function setBasePanelOpen(open) {
+  $('#base-panel').classList.toggle('collapsed', !open);
+  const t = $('#base-toggle');
+  t.textContent = open ? '−' : '+';
+  t.setAttribute('aria-expanded', String(open));
+  t.title = open ? 'Hide templates' : 'Show templates';
+  t.setAttribute('aria-label', t.title);
+}
+const collapseBasePanel = () => setBasePanelOpen(false);
+$('#base-toggle').addEventListener('click', () =>
+  setBasePanelOpen($('#base-panel').classList.contains('collapsed')));
 
 const hasFiles = (e) => e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 window.addEventListener('dragover', (e) => {
@@ -815,7 +767,7 @@ function duplicateLayer(l) {
 $('#add-text').addEventListener('click', () => addTextAt());
 
 document.addEventListener('keydown', (e) => {
-  if (e.target.closest?.('input, textarea, select, [contenteditable]')) return;
+  if (e.target.closest?.('input, textarea, select')) return;
   const l = selectedLayer();
   if (!l) return;
   const step = e.shiftKey ? 10 : 1;

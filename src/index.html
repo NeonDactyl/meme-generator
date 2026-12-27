@@ -34,19 +34,29 @@
     </section>
 
     <aside class="sidebar">
-      <section class="panel">
-        <h2>Base image</h2>
-        <div id="templates" class="templates"></div>
-        <div class="row">
-          <label class="btn">
-            Open image…
-            <input id="base-file" type="file" accept="image/*" hidden>
-          </label>
-          <button id="paste-btn" type="button">Paste image</button>
-          <div id="paste-target" class="paste-target" role="radiogroup" aria-label="Pasted or dropped images become">
-            <span>Paste/drop as:</span>
-            <label><input type="radio" name="paste-target" value="overlay" checked> layer</label>
-            <label><input type="radio" name="paste-target" value="base"> base</label>
+      <section id="base-panel" class="panel base-panel collapsed">
+        <div class="panel-head">
+          <h2>Base image</h2>
+          <div class="head-actions">
+            <button id="base-paste" class="icon-btn" type="button" title="Paste image as base" aria-label="Paste image as base">
+              <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M19 2h-4.18C14.4.84 13.3 0 12 0S9.6.84 9.18 2H5c-1.1 0-2 .9-2 2v16c0 1.1.9 2 2 2h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zm-7 0c.55 0 1 .45 1 1s-.45 1-1 1-1-.45-1-1 .45-1 1-1zm7 18H5V4h2v3h10V4h2v16z"/></svg>
+            </button>
+            <button id="base-toggle" class="icon-btn" type="button" aria-expanded="false" aria-controls="base-body" title="Show templates" aria-label="Show templates">+</button>
+          </div>
+        </div>
+        <div id="base-body" class="base-body">
+          <div id="templates" class="templates"></div>
+          <div class="row">
+            <label class="btn">
+              Open image…
+              <input id="base-file" type="file" accept="image/*" hidden>
+            </label>
+            <button id="paste-btn" type="button">Paste image</button>
+            <div id="paste-target" class="paste-target" role="radiogroup" aria-label="Pasted or dropped images become">
+              <span>Paste/drop as:</span>
+              <label><input type="radio" name="paste-target" value="overlay" checked> layer</label>
+              <label><input type="radio" name="paste-target" value="base"> base</label>
+            </div>
           </div>
         </div>
       </section>
